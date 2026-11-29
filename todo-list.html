@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="haven">
+  <title>10項目のメモ風ToDoリスト — 日時ログ付きタスク管理</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;600&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces (Haven) */
+      --background: #f5f6f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #e3ebe2;
+      --surface-container-high: #dbe2dd;
+
+      /* Ink */
+      --on-surface: #23272a;
+      --on-surface-variant: #5c6468;
+
+      /* Rules */
+      --outline: #c9d0cc;
+      --outline-variant: #dde2df;
+
+      /* Accents */
+      --primary: #3c5a6e;
+      --primary-hover: #2f4859;
+      --on-primary: #ffffff;
+      --primary-container: #e2e9ee;
+      --on-primary-container: #2a4152;
+      --secondary: #4f6b53;
+      --tertiary: #5f7c63;
+      --error: #a63d32;
+      --on-error: #ffffff;
+      --error-container: #f5e6e4;
+
+      /* Data series */
+      --data-1: #3c5a6e;
+      --data-2: #5f7c63;
+      --data-3: #a8694a;
+      --data-4: #8a7a68;
+      --data-context: #c3cac6;
+
+      /* Fonts (Japanese-first + Outfit + IBM Plex Mono) */
+      --font-headline: 'Noto Sans JP', 'Outfit', sans-serif;
+      --font-body: 'Noto Sans JP', 'Outfit', sans-serif;
+      --font-label: 'Outfit', 'Noto Sans JP', sans-serif;
+      --font-mono: 'IBM Plex Mono', 'Noto Sans JP', monospace;
+
+      /* Shape */
+      --rounded: 0.375rem;
+      --rounded-lg: 0.5rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-control: 1px solid var(--outline);
+      --elevation: none;
+
+      /* Semantic */
+      --positive: #4f6b53;
+      --warning: #a8694a;
+      --focus: #3c5a6e;
+
+      /* Type scale (Focused Tool) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      position: static !important;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1120px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+
+    .page-grid * {
+      min-width: 0;
+    }
+
+    /* Header */
+    .app-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+      padding-bottom: var(--space-lg);
+      border-bottom: var(--hairline);
+    }
+
+    .title-block {
+      max-width: 62ch;
+    }
+
+    .kicker-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-xs);
+    }
+
+    .label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--on-surface-variant);
+    }
+
+    .tag-sage {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      background-color: var(--surface-container);
+      color: var(--secondary);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded-full);
+    }
+
+    .headline {
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    .headline strong {
+      font-weight: 600;
+    }
+
+    .caption-sage {
+      font-family: var(--font-body);
+      font-weight: 500;
+      color: var(--secondary);
+      margin: var(--space-xs) 0 0 0;
+      font-size: var(--body-size);
+    }
+
+    .save-status {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      background-color: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded-full);
+      padding: var(--space-xs) var(--space-md);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      min-height: 36px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--rounded-full);
+      background-color: var(--tertiary);
+      flex-shrink: 0;
+      transition: background-color var(--dur-short) var(--ease-in-out);
+    }
+
+    .save-status.is-saving .status-dot {
+      background-color: var(--primary);
+    }
+
+    .save-status.is-error .status-dot {
+      background-color: var(--error);
+    }
+
+    .mono-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main Workspace Grid (Asymmetric 2-column on desktop) */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Hairline panel (Haven defining treatment) */
+    .panel {
+      background-color: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      box-shadow: var(--elevation);
+      padding: var(--space-lg);
+    }
+
+    .panel-compact {
+      padding: var(--space-md) var(--space-lg);
+    }
+
+    /* Memo Sheet Header & Filter Toolbar */
+    .sheet-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+      margin-bottom: var(--space-xs);
+    }
+
+    .sheet-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .section-heading {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 400;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      margin: 0;
+      color: var(--on-surface);
+    }
+
+    .section-heading strong {
+      font-weight: 600;
+    }
+
+    .filter-group {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      background-color: transparent;
+      border: var(--hairline-control);
+      border-radius: var(--rounded);
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      padding: var(--space-xs) var(--space-sm);
+      min-height: 44px;
+      min-width: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-in-out),
+                  color var(--dur-micro) var(--ease-in-out),
+                  border-color var(--dur-micro) var(--ease-in-out);
+    }
+
+    .filter-btn:hover {
+      background-color: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+
+    .filter-btn.is-active {
+      background-color: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+
+    /* Empty-state guidance banner */
+    .empty-guide {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      background-color: var(--surface-container);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      margin-top: var(--space-md);
+      margin-bottom: var(--space-sm);
+    }
+
+    .empty-guide.is-hidden {
+      display: none;
+    }
+
+    .empty-guide-text {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      max-width: 52ch;
+    }
+
+    .empty-guide-title {
+      font-weight: 600;
+      font-size: var(--body-size);
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    .empty-guide-desc {
+      font-size: var(--label-size);
+      color: var(--secondary);
+      margin: 0;
+    }
+
+    /* 10-Item Memo List */
+    .memo-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .memo-item {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: var(--space-sm);
+      padding: var(--space-md) 0;
+      border-bottom: var(--hairline);
+      align-items: start;
+      transition: background-color var(--dur-micro) var(--ease-in-out);
+    }
+
+    .memo-item:last-child {
+      border-bottom: none;
+      padding-bottom: var(--space-xs);
+    }
+
+    .memo-item.is-hidden-by-filter {
+      display: none;
+    }
+
+    .memo-item.is-checked .memo-input {
+      color: var(--on-surface-variant);
+      text-decoration: line-through;
+      text-decoration-color: var(--outline);
+    }
+
+    /* Accessible 44x44 Checkbox Wrapper */
+    .check-cell {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: var(--space-md);
+    }
+
+    .check-label {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      cursor: pointer;
+      border-radius: var(--rounded);
+      transition: background-color var(--dur-micro) var(--ease-in-out);
+    }
+
+    .check-label:hover {
+      background-color: var(--surface-container-high);
+    }
+
+    .memo-checkbox {
+      position: absolute;
+      opacity: 0;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .check-box-visual {
+      width: 22px;
+      height: 22px;
+      border-radius: var(--rounded);
+      border: var(--hairline-control);
+      background-color: var(--surface-container-low);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--on-primary);
+      transition: background-color var(--dur-micro) var(--ease-in-out),
+                  border-color var(--dur-micro) var(--ease-in-out);
+      pointer-events: none;
+    }
+
+    .memo-checkbox:focus-visible + .check-box-visual {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .memo-checkbox:checked + .check-box-visual {
+      background-color: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .check-icon {
+      width: 14px;
+      height: 14px;
+      opacity: 0;
+      transform: scale(0.8);
+      transition: opacity var(--dur-micro) var(--ease-out),
+                  transform var(--dur-micro) var(--ease-out);
+    }
+
+    .memo-checkbox:checked + .check-box-visual .check-icon {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Memo Content Column */
+    .memo-body {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .memo-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      min-height: 24px;
+    }
+
+    .slot-label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      cursor: pointer;
+    }
+
+    .slot-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--primary);
+      font-weight: 500;
+    }
+
+    .slot-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    .state-badge {
+      font-size: var(--label-size);
+      font-weight: 500;
+      padding: 0 var(--space-sm);
+      border-radius: var(--rounded-full);
+      line-height: 1.6;
+    }
+
+    .state-badge.is-done {
+      background-color: var(--surface-container);
+      color: var(--secondary);
+    }
+
+    .state-badge.is-pending {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .state-badge.is-blank {
+      color: var(--on-surface-variant);
+    }
+
+    .row-clear-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--rounded);
+      color: var(--on-surface-variant);
+      font-size: var(--label-size);
+      padding: 0 var(--space-sm);
+      min-height: 28px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-in-out),
+                  color var(--dur-micro) var(--ease-in-out);
+    }
+
+    .row-clear-btn:hover {
+      background-color: var(--error-container);
+      color: var(--error);
+    }
+
+    .row-clear-btn.is-hidden {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Editable ToDo Input */
+    .memo-input {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      background-color: var(--surface-container-low);
+      border: var(--hairline-control);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      font-weight: 400;
+      line-height: 1.5;
+      color: var(--on-surface);
+      transition: border-color var(--dur-micro) var(--ease-in-out),
+                  background-color var(--dur-micro) var(--ease-in-out);
+    }
+
+    .memo-input::placeholder {
+      color: var(--on-surface-variant);
+      opacity: 0.7;
+    }
+
+    .memo-input:hover {
+      border-color: var(--primary);
+    }
+
+    .memo-input:focus {
+      border-color: var(--primary);
+      background-color: var(--surface-container-low);
+    }
+
+    /* Dedicated Timestamp Log Line Directly Beneath Input */
+    .memo-log-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-sm);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      background-color: var(--background);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      min-height: 30px;
+    }
+
+    .memo-item.is-checked .memo-log-row {
+      background-color: var(--surface-container);
+      color: var(--secondary);
+    }
+
+    .log-main {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      flex-wrap: wrap;
+    }
+
+    .log-icon {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .log-timestamp {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    .log-prev {
+      color: var(--on-surface-variant);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .filter-empty-note {
+      padding: var(--space-xl) var(--space-md);
+      text-align: center;
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+      display: none;
+    }
+
+    .filter-empty-note.is-visible {
+      display: block;
+    }
+
+    /* Side Column: Progress & Recent Activity & Data Controls */
+    .side-column {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-lg);
+    }
+
+    .kpi-grid {
+      container-type: inline-size;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-md);
+    }
+
+    .kpi-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: var(--space-md);
+      align-items: end;
+    }
+
+    @container (max-width: 280px) {
+      .kpi-pair {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .kpi-figure {
+      font-family: var(--font-label);
+      font-size: clamp(1.75rem, 1.4rem + 1vw, 2.25rem);
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      color: var(--on-surface);
+      margin-top: var(--space-xs);
+    }
+
+    .kpi-sub-figure {
+      font-family: var(--font-label);
+      font-size: var(--headline-size);
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      line-height: 1.1;
+      color: var(--on-surface);
+      margin-top: var(--space-xs);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background-color: var(--outline-variant);
+      border-radius: var(--rounded-full);
+      overflow: hidden;
+      margin-top: var(--space-sm);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--primary);
+      border-radius: var(--rounded-full);
+      transition: width var(--dur-short) var(--ease-out);
+    }
+
+    .progress-fill.is-complete {
+      background-color: var(--secondary);
+    }
+
+    /* Recent Timestamp Feed */
+    .subhead {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 500;
+      margin: 0 0 var(--space-xs) 0;
+      color: var(--on-surface);
+    }
+
+    .history-list {
+      list-style: none;
+      margin: var(--space-sm) 0 0 0;
+      padding: 0;
+    }
+
+    .history-item {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      padding: var(--space-sm) 0;
+      border-bottom: var(--hairline);
+      font-size: var(--label-size);
+    }
+
+    .history-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .history-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    .history-task {
+      color: var(--on-surface);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-action {
+      flex-shrink: 0;
+      font-weight: 500;
+      color: var(--secondary);
+    }
+
+    .history-action.is-uncheck {
+      color: var(--on-surface-variant);
+    }
+
+    .history-time {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface-variant);
+    }
+
+    .history-empty {
+      margin: var(--space-sm) 0 0 0;
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Buttons (Haven) */
+    .actions-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: end;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--body-size);
+      font-weight: 500;
+      cursor: pointer;
+      border: var(--hairline-control);
+      background-color: transparent;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-in-out),
+                  border-color var(--dur-micro) var(--ease-in-out),
+                  color var(--dur-micro) var(--ease-in-out);
+    }
+
+    .btn:hover {
+      background-color: var(--surface-container-high);
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-danger {
+      color: var(--error);
+      border-color: var(--outline);
+    }
+
+    .btn-danger:hover {
+      background-color: var(--error-container);
+      border-color: var(--error);
+    }
+
+    .btn-danger.is-armed {
+      background-color: var(--error);
+      border-color: var(--error);
+      color: var(--on-error);
+    }
+
+    .btn-sm {
+      min-height: 44px;
+      font-size: var(--label-size);
+      padding: var(--space-xs) var(--space-md);
+    }
+
+    .inline-feedback {
+      min-height: 20px;
+      margin: var(--space-xs) 0 0 0;
+      font-size: var(--label-size);
+      color: var(--secondary);
+    }
+
+    .inline-feedback.is-error {
+      color: var(--error);
+    }
+
+    /* Footer with Haven hairline section divide */
+    .app-footer {
+      border-top: var(--hairline);
+      padding-top: var(--space-lg);
+      margin-top: var(--space-md);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-md);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .footer-note {
+      margin: 0;
+      max-width: 68ch;
+    }
+
+    /* Mobile & narrow layout */
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-md);
+      }
+
+      .workspace-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .panel {
+        padding: var(--space-md);
+      }
+
+      .memo-item {
+        grid-template-columns: 44px minmax(0, 1fr);
+        gap: var(--space-xs);
+      }
+    }
+
+    @media (max-width: 900px) {
+      .workspace-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+    <header class="app-header">
+      <div class="title-block">
+        <div class="kicker-row">
+          <span class="tag-sage">10スロット メモシート</span>
+          <span class="label">自動保存・完了日時ログ付き</span>
+        </div>
+        <h1 class="headline">今日の<strong>メモリスト</strong></h1>
+        <p class="caption-sage">10個のToDoを直接入力・編集し、チェックを入れた瞬間の日時を直下のログ欄に記録します。</p>
+      </div>
+      <div class="save-status" id="save-status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="save-status-text">読み込み中…</span>
+      </div>
+    </header>
+
+    <main class="workspace-grid">
+      <!-- Primary 10-slot ToDo Memo Pad -->
+      <section class="panel" aria-labelledby="memo-sheet-heading">
+        <div class="sheet-toolbar">
+          <div class="sheet-title-group">
+            <h2 class="section-heading" id="memo-sheet-heading">ToDo項目一覧（<strong>1〜10</strong>）</h2>
+            <span class="label">Enterキーで次の入力欄へ移動できます</span>
+          </div>
+          <div class="filter-group" role="group" aria-label="表示フィルター">
+            <button type="button" class="filter-btn is-active" id="filter-all" onclick="setFilter('all')">
+              すべて <span class="mono-num" id="count-all">10</span>
+            </button>
+            <button type="button" class="filter-btn" id="filter-pending" onclick="setFilter('pending')">
+              未完了 <span class="mono-num" id="count-pending">0</span>
+            </button>
+            <button type="button" class="filter-btn" id="filter-done" onclick="setFilter('done')">
+              完了 <span class="mono-num" id="count-done">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="empty-guide" id="empty-guide">
+          <div class="empty-guide-text">
+            <p class="empty-guide-title">まずは「項目 01」に最初のToDoを入力してみましょう</p>
+            <p class="empty-guide-desc">文字を入力して左のチェックボックスを押すと、完了日時のタイムスタンプが直下の行に保存されます。</p>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="loadSampleTasks()">入力例を試す</button>
+        </div>
+
+        <ul class="memo-list" id="memo-list">
+          <!-- 10 fixed slots rendered by script -->
+        </ul>
+
+        <div class="filter-empty-note" id="filter-empty-note">
+          選択中のフィルターに一致するToDo項目はありません。
+        </div>
+      </section>
+
+      <!-- Side Rail: Progress, Recent Timestamp Feed & Data Management -->
+      <aside class="side-column" aria-label="進捗と履歴">
+        <section class="panel kpi-grid" aria-labelledby="progress-heading">
+          <div>
+            <span class="label" id="progress-heading">完了サマリー</span>
+            <div class="kpi-pair">
+              <div>
+                <div class="kpi-figure mono-num" id="kpi-done-ratio">0 / 10</div>
+                <p class="caption-sage" id="kpi-caption">入力済みの項目はまだありません</p>
+              </div>
+              <div>
+                <span class="label">入力済み項目</span>
+                <div class="kpi-sub-figure mono-num" id="kpi-filled-count">0 件</div>
+              </div>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar" aria-label="完了率">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="history-heading">
+          <h2 class="subhead" id="history-heading">最近のチェック日時ログ</h2>
+          <span class="label">直近の操作（新しい順・最大6件）</span>
+          <ul class="history-list" id="history-list"></ul>
+          <p class="history-empty" id="history-empty">チェック操作を行うと、ここに時系列のログが表示されます。</p>
+        </section>
+
+        <section class="panel" aria-labelledby="tools-heading">
+          <h2 class="subhead" id="tools-heading">メモの操作と書き出し</h2>
+          <span class="label">入力内容とタイムスタンプを管理</span>
+          <div class="actions-stack">
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" onclick="exportMemoCsv()">
+                <svg class="log-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                CSV書き出し
+              </button>
+              <button type="button" class="btn" onclick="copyMemoText()">
+                <svg class="log-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                一覧をコピー
+              </button>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="uncheck-all-btn" onclick="uncheckAllItems(this)">
+                チェックのみ全解除
+              </button>
+              <button type="button" class="btn btn-sm btn-danger" id="reset-all-btn" onclick="resetAllItems(this)">
+                すべて初期化
+              </button>
+            </div>
+            <p class="inline-feedback" id="tool-feedback" aria-live="polite"></p>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <p class="footer-note">
+        10項目の入力内容・完了状態・タイムスタンプはアプリ状態保存機能（Notebook App State）を通じて自動的に記録されます。
+      </p>
+      <span class="label mono-num" id="last-updated-footer">最終更新: —</span>
+    </footer>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    const SLOT_COUNT = 10;
+    const WEEKDAYS_JA = [`日`, `月`, `火`, `水`, `木`, `金`, `土`];
+
+    const SAMPLE_TASKS = [
+      `朝のメール確認と返信の優先度整理`,
+      `週次レポートの構成案を下書きする`,
+      `午後のミーティング用資料をPDF化する`,
+      `見積書の金額と納期を再チェックする`,
+      `備品の在庫確認（ノート・ペン・付箋）`,
+      `顧客からの質問事項に対する回答メモ作成`,
+      `システム更新のスケジュールをチームへ共有`,
+      `請求書データの控えをフォルダへ整理する`,
+      `明日のタスク3つを事前にピックアップ`,
+      `デスク周りの片付けと作業ログの保存`
+    ];
+
+    function createEmptySlots() {
+      const slots = [];
+      for (let i = 0; i < SLOT_COUNT; i += 1) {
+        slots.push({
+          id: i + 1,
+          text: ``,
+          checked: false,
+          checkedAt: ``,
+          uncheckedAt: ``,
+          lastCheckedAt: ``
+        });
+      }
+      return slots;
+    }
+
+    let appState = {
+      items: createEmptySlots(),
+      history: [],
+      filter: `all`,
+      updatedAt: ``
+    };
+
+    let saveTimer = null;
+    let feedbackTimer = null;
+
+    function formatJapaneseTimestamp(dateObj) {
+      const d = dateObj || new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, `0`);
+      const dd = String(d.getDate()).padStart(2, `0`);
+      const day = WEEKDAYS_JA[d.getDay()];
+      const hh = String(d.getHours()).padStart(2, `0`);
+      const mi = String(d.getMinutes()).padStart(2, `0`);
+      const ss = String(d.getSeconds()).padStart(2, `0`);
+      return `${yyyy}/${mm}/${dd} (${day}) ${hh}:${mi}:${ss}`;
+    }
+
+    function formatShortTime(dateObj) {
+      const d = dateObj || new Date();
+      const hh = String(d.getHours()).padStart(2, `0`);
+      const mi = String(d.getMinutes()).padStart(2, `0`);
+      const ss = String(d.getSeconds()).padStart(2, `0`);
+      return `${hh}:${mi}:${ss}`;
+    }
+
+    function setSaveStatus(mode, text) {
+      const badge = document.getElementById(`save-status`);
+      const label = document.getElementById(`save-status-text`);
+      if (!badge || !label) return;
+      badge.classList.remove(`is-saving`, `is-error`);
+      if (mode === `saving`) badge.classList.add(`is-saving`);
+      if (mode === `error`) badge.classList.add(`is-error`);
+      label.textContent = text;
+    }
+
+    function showToolFeedback(message, isError) {
+      const el = document.getElementById(`tool-feedback`);
+      if (!el) return;
+      el.textContent = message;
+      el.classList.toggle(`is-error`, Boolean(isError));
+      if (feedbackTimer) clearTimeout(feedbackTimer);
+      feedbackTimer = setTimeout(() => {
+        el.textContent = ``;
+        el.classList.remove(`is-error`);
+      }, 4000);
+    }
+
+    async function persistStateNow() {
+      appState.updatedAt = formatJapaneseTimestamp(new Date());
+      const footerEl = document.getElementById(`last-updated-footer`);
+      if (footerEl) {
+        footerEl.textContent = `最終更新: ${appState.updatedAt}`;
+      }
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+        try {
+          setSaveStatus(`saving`, `保存中…`);
+          await window.notebookAppApi.setAppState(appState);
+          setSaveStatus(`saved`, `自動保存済み · ${formatShortTime(new Date())}`);
+        } catch (err) {
+          setSaveStatus(`error`, `保存に失敗しました`);
+        }
+      } else {
+        setSaveStatus(`saved`, `編集中（プレビューモード）`);
+      }
+    }
+
+    function scheduleSave(immediate) {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      if (immediate) {
+        persistStateNow();
+      } else {
+        setSaveStatus(`saving`, `入力を反映中…`);
+        saveTimer = setTimeout(() => {
+          persistStateNow();
+        }, 280);
+      }
+    }
+
+    function buildMemoRowElement(item, index) {
+      const numStr = String(index + 1).padStart(2, `0`);
+      const li = document.createElement(`li`);
+      li.className = `memo-item`;
+      li.dataset.index = String(index);
+      if (item.checked) {
+        li.classList.add(`is-checked`);
+      }
+
+      const checkCell = document.createElement(`div`);
+      checkCell.className = `check-cell`;
+
+      const checkLabel = document.createElement(`label`);
+      checkLabel.className = `check-label`;
+      checkLabel.setAttribute(`for`, `todo-check-${index}`);
+
+      const checkbox = document.createElement(`input`);
+      checkbox.type = `checkbox`;
+      checkbox.className = `memo-checkbox`;
+      checkbox.id = `todo-check-${index}`;
+      checkbox.dataset.index = String(index);
+      checkbox.checked = Boolean(item.checked);
+      checkbox.setAttribute(`aria-label`, `項目 ${numStr} の完了チェック`);
+
+      const checkVisual = document.createElement(`span`);
+      checkVisual.className = `check-box-visual`;
+      checkVisual.setAttribute(`aria-hidden`, `true`);
+      checkVisual.innerHTML = `<svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+      checkLabel.appendChild(checkbox);
+      checkLabel.appendChild(checkVisual);
+      checkCell.appendChild(checkLabel);
+
+      const body = document.createElement(`div`);
+      body.className = `memo-body`;
+
+      const metaRow = document.createElement(`div`);
+      metaRow.className = `memo-meta-row`;
+
+      const slotLabel = document.createElement(`label`);
+      slotLabel.className = `slot-label`;
+      slotLabel.setAttribute(`for`, `todo-input-${index}`);
+      slotLabel.innerHTML = `<span class="slot-num">No.${numStr}</span><span>項目 ${numStr}</span>`;
+
+      const slotActions = document.createElement(`div`);
+      slotActions.className = `slot-actions`;
+
+      const badge = document.createElement(`span`);
+      badge.className = `state-badge`;
+      badge.id = `badge-${index}`;
+
+      const clearBtn = document.createElement(`button`);
+      clearBtn.type = `button`;
+      clearBtn.className = `row-clear-btn`;
+      clearBtn.id = `clear-btn-${index}`;
+      clearBtn.dataset.index = String(index);
+      clearBtn.setAttribute(`aria-label`, `項目 ${numStr} の内容とログをクリア`);
+      clearBtn.textContent = `クリア`;
+
+      slotActions.appendChild(badge);
+      slotActions.appendChild(clearBtn);
+      metaRow.appendChild(slotLabel);
+      metaRow.appendChild(slotActions);
+
+      const input = document.createElement(`input`);
+      input.type = `text`;
+      input.className = `memo-input`;
+      input.id = `todo-input-${index}`;
+      input.dataset.index = String(index);
+      input.maxLength = 160;
+      input.value = item.text || ``;
+      input.placeholder = `ToDo内容を入力（例：資料の確認、連絡対応など）`;
+
+      const logRow = document.createElement(`div`);
+      logRow.className = `memo-log-row`;
+      logRow.id = `log-row-${index}`;
+
+      body.appendChild(metaRow);
+      body.appendChild(input);
+      body.appendChild(logRow);
+
+      li.appendChild(checkCell);
+      li.appendChild(body);
+      return li;
+    }
+
+    function updateRowVisuals(index) {
+      const item = appState.items[index];
+      const list = document.getElementById(`memo-list`);
+      if (!item || !list) return;
+      const li = list.querySelector(`.memo-item[data-index="${index}"]`);
+      const checkbox = document.getElementById(`todo-check-${index}`);
+      const input = document.getElementById(`todo-input-${index}`);
+      const badge = document.getElementById(`badge-${index}`);
+      const clearBtn = document.getElementById(`clear-btn-${index}`);
+      const logRow = document.getElementById(`log-row-${index}`);
+
+      if (!li || !checkbox || !input || !badge || !clearBtn || !logRow) return;
+
+      const hasText = item.text.trim().length > 0;
+      checkbox.checked = Boolean(item.checked);
+      if (input.value !== item.text) {
+        input.value = item.text;
+      }
+      li.classList.toggle(`is-checked`, Boolean(item.checked));
+
+      badge.classList.remove(`is-done`, `is-pending`, `is-blank`);
+      if (item.checked) {
+        badge.classList.add(`is-done`);
+        badge.textContent = `完了`;
+      } else if (hasText) {
+        badge.classList.add(`is-pending`);
+        badge.textContent = `未完了`;
+      } else {
+        badge.classList.add(`is-blank`);
+        badge.textContent = `未入力`;
+      }
+
+      const hasAnyData = hasText || item.checked || Boolean(item.checkedAt) || Boolean(item.uncheckedAt);
+      clearBtn.classList.toggle(`is-hidden`, !hasAnyData);
+
+      logRow.innerHTML = ``;
+      const logMain = document.createElement(`span`);
+      logMain.className = `log-main`;
+
+      const iconSvg = `<svg class="log-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`;
+
+      if (item.checked && item.checkedAt) {
+        logMain.innerHTML = `${iconSvg}<span>チェック日時:</span><span class="log-timestamp"></span>`;
+        const tsEl = logMain.querySelector(`.log-timestamp`);
+        if (tsEl) tsEl.textContent = item.checkedAt;
+      } else if (!item.checked && item.uncheckedAt) {
+        logMain.innerHTML = `${iconSvg}<span>チェック解除:</span><span class="log-timestamp"></span>`;
+        const tsEl = logMain.querySelector(`.log-timestamp`);
+        if (tsEl) tsEl.textContent = item.uncheckedAt;
+        if (item.lastCheckedAt) {
+          const prevSpan = document.createElement(`span`);
+          prevSpan.className = `log-prev`;
+          prevSpan.textContent = `前回完了: ${item.lastCheckedAt}`;
+          logRow.appendChild(logMain);
+          logRow.appendChild(prevSpan);
+          return;
+        }
+      } else {
+        logMain.innerHTML = `${iconSvg}<span>記録なし — チェックを入れると日時が記録されます</span>`;
+      }
+
+      logRow.appendChild(logMain);
+    }
+
+    function applyFilterAndSummaries() {
+      const list = document.getElementById(`memo-list`);
+      const emptyGuide = document.getElementById(`empty-guide`);
+      const filterEmptyNote = document.getElementById(`filter-empty-note`);
+
+      let filledCount = 0;
+      let doneCount = 0;
+      let pendingFilledCount = 0;
+      let visibleCount = 0;
+
+      appState.items.forEach((item, index) => {
+        const hasText = item.text.trim().length > 0;
+        if (hasText) filledCount += 1;
+        if (item.checked) doneCount += 1;
+        if (hasText && !item.checked) pendingFilledCount += 1;
+
+        if (list) {
+          const li = list.querySelector(`.memo-item[data-index="${index}"]`);
+          if (li) {
+            let show = true;
+            if (appState.filter === `done`) {
+              show = Boolean(item.checked);
+            } else if (appState.filter === `pending`) {
+              show = !item.checked;
+            }
+            li.classList.toggle(`is-hidden-by-filter`, !show);
+            if (show) visibleCount += 1;
+          }
+        }
+      });
+
+      if (emptyGuide) {
+        const hasAnyCheck = doneCount > 0;
+        emptyGuide.classList.toggle(`is-hidden`, filledCount > 0 || hasAnyCheck);
+      }
+
+      if (filterEmptyNote) {
+        filterEmptyNote.classList.toggle(`is-visible`, visibleCount === 0);
+      }
+
+      const countAll = document.getElementById(`count-all`);
+      const countPending = document.getElementById(`count-pending`);
+      const countDone = document.getElementById(`count-done`);
+      if (countAll) countAll.textContent = String(SLOT_COUNT);
+      if (countPending) countPending.textContent = String(SLOT_COUNT - doneCount);
+      if (countDone) countDone.textContent = String(doneCount);
+
+      const filterAllBtn = document.getElementById(`filter-all`);
+      const filterPendingBtn = document.getElementById(`filter-pending`);
+      const filterDoneBtn = document.getElementById(`filter-done`);
+      if (filterAllBtn) filterAllBtn.classList.toggle(`is-active`, appState.filter === `all`);
+      if (filterPendingBtn) filterPendingBtn.classList.toggle(`is-active`, appState.filter === `pending`);
+      if (filterDoneBtn) filterDoneBtn.classList.toggle(`is-active`, appState.filter === `done`);
+
+      const kpiDone = document.getElementById(`kpi-done-ratio`);
+      const kpiFilled = document.getElementById(`kpi-filled-count`);
+      const kpiCaption = document.getElementById(`kpi-caption`);
+      const progressBar = document.getElementById(`progress-bar`);
+      const progressFill = document.getElementById(`progress-fill`);
+
+      if (kpiDone) kpiDone.textContent = `${doneCount} / ${SLOT_COUNT}`;
+      if (kpiFilled) kpiFilled.textContent = `${filledCount} 件`;
+
+      const denominator = filledCount > 0 ? filledCount : SLOT_COUNT;
+      const pct = Math.round((doneCount / denominator) * 100);
+      const clampedPct = Math.min(100, Math.max(0, pct));
+
+      if (progressBar) progressBar.setAttribute(`aria-valuenow`, String(clampedPct));
+      if (progressFill) {
+        progressFill.style.width = `${clampedPct}%`;
+        progressFill.classList.toggle(`is-complete`, doneCount > 0 && doneCount >= denominator);
+      }
+
+      if (kpiCaption) {
+        if (filledCount === 0 && doneCount === 0) {
+          kpiCaption.textContent = `入力済みの項目はまだありません`;
+        } else if (filledCount > 0 && doneCount >= filledCount) {
+          kpiCaption.textContent = `入力済み ${filledCount} 件すべて完了しました`;
+        } else if (filledCount > 0) {
+          kpiCaption.textContent = `入力済み ${filledCount} 件中 ${doneCount} 件完了（残り ${pendingFilledCount} 件）`;
+        } else {
+          kpiCaption.textContent = `${doneCount} 件にチェックが入っています`;
+        }
+      }
+
+      renderHistoryFeed();
+    }
+
+    function renderHistoryFeed() {
+      const historyList = document.getElementById(`history-list`);
+      const historyEmpty = document.getElementById(`history-empty`);
+      if (!historyList || !historyEmpty) return;
+
+      historyList.innerHTML = ``;
+      const entries = Array.isArray(appState.history) ? appState.history.slice(0, 6) : [];
+
+      if (entries.length === 0) {
+        historyEmpty.style.display = `block`;
+        return;
+      }
+      historyEmpty.style.display = `none`;
+
+      entries.forEach((entry) => {
+        const li = document.createElement(`li`);
+        li.className = `history-item`;
+
+        const top = document.createElement(`div`);
+        top.className = `history-top`;
+
+        const taskSpan = document.createElement(`span`);
+        taskSpan.className = `history-task`;
+        const slotLabel = String(entry.slot).padStart(2, `0`);
+        const textPreview = entry.text && entry.text.trim() ? entry.text.trim() : `（無題の項目）`;
+        taskSpan.textContent = `No.${slotLabel} ${textPreview}`;
+
+        const actionSpan = document.createElement(`span`);
+        actionSpan.className = `history-action`;
+        if (entry.action === `unchecked`) {
+          actionSpan.classList.add(`is-uncheck`);
+          actionSpan.textContent = `解除`;
+        } else {
+          actionSpan.textContent = `完了`;
+        }
+
+        const timeSpan = document.createElement(`span`);
+        timeSpan.className = `history-time`;
+        timeSpan.textContent = entry.timestamp || ``;
+
+        top.appendChild(taskSpan);
+        top.appendChild(actionSpan);
+        li.appendChild(top);
+        li.appendChild(timeSpan);
+        historyList.appendChild(li);
+      });
+    }
+
+    function renderAllSlots() {
+      const list = document.getElementById(`memo-list`);
+      if (!list) return;
+      list.innerHTML = ``;
+
+      appState.items.forEach((item, index) => {
+        const row = buildMemoRowElement(item, index);
+        list.appendChild(row);
+        updateRowVisuals(index);
+      });
+
+      applyFilterAndSummaries();
+    }
+
+    function recordHistoryEvent(index, action, timestamp) {
+      const item = appState.items[index];
+      if (!item) return;
+      const entry = {
+        slot: index + 1,
+        text: item.text || ``,
+        action: action,
+        timestamp: timestamp
+      };
+      if (!Array.isArray(appState.history)) {
+        appState.history = [];
+      }
+      appState.history.unshift(entry);
+      if (appState.history.length > 30) {
+        appState.history = appState.history.slice(0, 30);
+      }
+    }
+
+    function handleCheckboxToggle(index, checked) {
+      const item = appState.items[index];
+      if (!item) return;
+
+      const nowStr = formatJapaneseTimestamp(new Date());
+      item.checked = Boolean(checked);
+
+      if (item.checked) {
+        item.checkedAt = nowStr;
+        item.lastCheckedAt = nowStr;
+        item.uncheckedAt = ``;
+        recordHistoryEvent(index, `checked`, nowStr);
+      } else {
+        item.uncheckedAt = nowStr;
+        if (item.checkedAt) {
+          item.lastCheckedAt = item.checkedAt;
+        }
+        item.checkedAt = ``;
+        recordHistoryEvent(index, `unchecked`, nowStr);
+      }
+
+      updateRowVisuals(index);
+      applyFilterAndSummaries();
+      scheduleSave(true);
+    }
+
+    function handleTextInput(index, value) {
+      const item = appState.items[index];
+      if (!item) return;
+      item.text = value;
+      updateRowVisuals(index);
+      applyFilterAndSummaries();
+      scheduleSave(false);
+    }
+
+    function clearSingleRow(index) {
+      const item = appState.items[index];
+      if (!item) return;
+      item.text = ``;
+      item.checked = false;
+      item.checkedAt = ``;
+      item.uncheckedAt = ``;
+      item.lastCheckedAt = ``;
+      updateRowVisuals(index);
+      applyFilterAndSummaries();
+      scheduleSave(true);
+      const input = document.getElementById(`todo-input-${index}`);
+      if (input) input.focus();
+    }
+
+    function setFilter(filterKey) {
+      if (filterKey !== `all` && filterKey !== `pending` && filterKey !== `done`) {
+        filterKey = `all`;
+      }
+      appState.filter = filterKey;
+      applyFilterAndSummaries();
+      scheduleSave(true);
+    }
+
+    function loadSampleTasks() {
+      appState.items.forEach((item, index) => {
+        if (!item.text.trim() && SAMPLE_TASKS[index]) {
+          item.text = SAMPLE_TASKS[index];
+        }
+        updateRowVisuals(index);
+      });
+      applyFilterAndSummaries();
+      scheduleSave(true);
+      showToolFeedback(`10項目の入力例をセットしました。チェックを入れると日時が記録されます。`, false);
+    }
+
+    function uncheckAllItems(btn) {
+      if (!btn) return;
+      const anyChecked = appState.items.some((item) => item.checked);
+      if (!anyChecked) {
+        showToolFeedback(`現在チェックが入っている項目はありません。`, false);
+        return;
+      }
+
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `もう一度押して全解除`;
+        setTimeout(() => {
+          if (btn.dataset.armed === `true`) {
+            btn.dataset.armed = `false`;
+            btn.textContent = `チェックのみ全解除`;
+          }
+        }, 4000);
+        return;
+      }
+
+      btn.dataset.armed = `false`;
+      btn.textContent = `チェックのみ全解除`;
+      const nowStr = formatJapaneseTimestamp(new Date());
+
+      appState.items.forEach((item, index) => {
+        if (item.checked) {
+          item.checked = false;
+          item.lastCheckedAt = item.checkedAt || item.lastCheckedAt;
+          item.uncheckedAt = nowStr;
+          item.checkedAt = ``;
+          recordHistoryEvent(index, `unchecked`, nowStr);
+          updateRowVisuals(index);
+        }
+      });
+      applyFilterAndSummaries();
+      scheduleSave(true);
+      showToolFeedback(`すべてのチェックを解除しました（内容は保持されています）。`, false);
+    }
+
+    function resetAllItems(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.classList.add(`is-armed`);
+        btn.textContent = `もう一度押して全消去`;
+        setTimeout(() => {
+          if (btn.dataset.armed === `true`) {
+            btn.dataset.armed = `false`;
+            btn.classList.remove(`is-armed`);
+            btn.textContent = `すべて初期化`;
+          }
+        }, 4000);
+        return;
+      }
+
+      btn.dataset.armed = `false`;
+      btn.classList.remove(`is-armed`);
+      btn.textContent = `すべて初期化`;
+
+      appState.items = createEmptySlots();
+      appState.history = [];
+      appState.filter = `all`;
+      renderAllSlots();
+      scheduleSave(true);
+      showToolFeedback(`10項目とタイムスタンプ履歴を初期化しました。`, false);
+    }
+
+    function escapeCsvField(val) {
+      const str = String(val || ``);
+      if (str.includes(`"`) || str.includes(`,`) || str.includes(`\n`)) {
+        return `"${str.replace(/"/g, `""`)}"`;
+      }
+      return str;
+    }
+
+    function exportMemoCsv() {
+      const header = [`項目番号`, `状態`, `ToDo内容`, `チェック日時ログ`, `解除日時`, `前回完了日時`].join(`,`);
+      const rows = appState.items.map((item, idx) => {
+        const num = String(idx + 1).padStart(2, `0`);
+        const status = item.checked ? `完了` : (item.text.trim() ? `未完了` : `未入力`);
+        return [
+          num,
+          status,
+          escapeCsvField(item.text),
+          escapeCsvField(item.checkedAt),
+          escapeCsvField(item.uncheckedAt),
+          escapeCsvField(item.lastCheckedAt)
+        ].join(`,`);
+      });
+      const csvContent = `\uFEFF${header}\n${rows.join(`\n`)}`;
+      const dateStamp = new Date().toISOString().slice(0, 10);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: csvContent,
+          contentType: `text/csv`,
+          encoding: `UTF-8`,
+          filename: `memo-todo-${dateStamp}.csv`
+        });
+        showToolFeedback(`CSVファイル（memo-todo-${dateStamp}.csv）を書き出しました。`, false);
+      } else {
+        showToolFeedback(`書き出し機能はNotebook環境でご利用いただけます。`, true);
+      }
+    }
+
+    async function copyMemoText() {
+      const lines = appState.items.map((item, idx) => {
+        const num = String(idx + 1).padStart(2, `0`);
+        const mark = item.checked ? `[x]` : `[ ]`;
+        const text = item.text.trim() || `（未入力）`;
+        const log = item.checked && item.checkedAt
+          ? ` — チェック日時: ${item.checkedAt}`
+          : (item.uncheckedAt ? ` — 解除: ${item.uncheckedAt}` : ``);
+        return `${num}. ${mark} ${text}${log}`;
+      });
+      const plain = lines.join(`\n`);
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === `function`) {
+        try {
+          await navigator.clipboard.writeText(plain);
+          showToolFeedback(`10項目の一覧と日時ログをクリップボードにコピーしました。`, false);
+          return;
+        } catch (err) {
+          // Fall through to fallback message
+        }
+      }
+      showToolFeedback(`クリップボードへのコピーが環境により制限されています。CSV書き出しをお試しください。`, true);
+    }
+
+    function normalizeLoadedState(loaded) {
+      if (!loaded || typeof loaded !== `object`) return;
+      const baseSlots = createEmptySlots();
+      if (Array.isArray(loaded.items)) {
+        for (let i = 0; i < SLOT_COUNT; i += 1) {
+          const src = loaded.items[i];
+          if (src && typeof src === `object`) {
+            baseSlots[i] = {
+              id: i + 1,
+              text: typeof src.text === `string` ? src.text : ``,
+              checked: Boolean(src.checked),
+              checkedAt: typeof src.checkedAt === `string` ? src.checkedAt : ``,
+              uncheckedAt: typeof src.uncheckedAt === `string` ? src.uncheckedAt : ``,
+              lastCheckedAt: typeof src.lastCheckedAt === `string` ? src.lastCheckedAt : ``
+            };
+          }
+        }
+      }
+      appState.items = baseSlots;
+      appState.history = Array.isArray(loaded.history) ? loaded.history.slice(0, 30) : [];
+      appState.filter = (loaded.filter === `all` || loaded.filter === `pending` || loaded.filter === `done`) ? loaded.filter : `all`;
+      appState.updatedAt = typeof loaded.updatedAt === `string` ? loaded.updatedAt : ``;
+    }
+
+    function attachListEvents() {
+      const list = document.getElementById(`memo-list`);
+      if (!list) return;
+
+      list.addEventListener(`change`, (event) => {
+        const target = event.target;
+        if (!target || !target.classList || !target.classList.contains(`memo-checkbox`)) return;
+        const idx = Number(target.dataset.index);
+        if (!Number.isNaN(idx)) {
+          handleCheckboxToggle(idx, target.checked);
+        }
+      });
+
+      list.addEventListener(`input`, (event) => {
+        const target = event.target;
+        if (!target || !target.classList || !target.classList.contains(`memo-input`)) return;
+        const idx = Number(target.dataset.index);
+        if (!Number.isNaN(idx)) {
+          handleTextInput(idx, target.value);
+        }
+      });
+
+      list.addEventListener(`keydown`, (event) => {
+        const target = event.target;
+        if (!target || !target.classList || !target.classList.contains(`memo-input`)) return;
+        if (event.key === `Enter`) {
+          event.preventDefault();
+          const idx = Number(target.dataset.index);
+          if (!Number.isNaN(idx) && idx + 1 < SLOT_COUNT) {
+            const nextInput = document.getElementById(`todo-input-${idx + 1}`);
+            if (nextInput) nextInput.focus();
+          }
+        }
+      });
+
+      list.addEventListener(`click`, (event) => {
+        const target = event.target;
+        if (!target || !target.classList) return;
+        if (target.classList.contains(`row-clear-btn`)) {
+          const idx = Number(target.dataset.index);
+          if (!Number.isNaN(idx)) {
+            clearSingleRow(idx);
+          }
+        }
+      });
+    }
+
+    async function initApp() {
+      attachListEvents();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved) {
+            normalizeLoadedState(saved);
+            setSaveStatus(`saved`, `保存データを復元しました`);
+          } else {
+            setSaveStatus(`saved`, `自動保存待機中`);
+          }
+        } catch (err) {
+          setSaveStatus(`error`, `データ復元に失敗しました`);
+        }
+      } else {
+        setSaveStatus(`saved`, `準備完了（プレビュー）`);
+      }
+
+      renderAllSlots();
+
+      if (appState.updatedAt) {
+        const footerEl = document.getElementById(`last-updated-footer`);
+        if (footerEl) {
+          footerEl.textContent = `最終更新: ${appState.updatedAt}`;
+        }
+      }
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, () => {
+      initApp();
+    });
+  </script>
+</body>
+</html>
